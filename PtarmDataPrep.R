@@ -74,21 +74,26 @@ dim(covdf) #removed 4, so we're good
 #############lubridate#############  
 #lubridate to create day of year and time of day (fixed effects for detection)
 #turn time column into all X:XX (since in the raw data some are XXX format)
-#covdf$time <- gsub(":", "", covdf$time)
-#covdf$start_time <- sub("([0-9]{2})$", ":\\1", covdf$start_time)
+covdf$jtime <- gsub(":", "", covdf$start_time)
+covdf$jtime <- sub("([0-9]{2})$", ":\\1", covdf$jtime)
 #time of day and day of year
 covdf <- covdf %>% 
   mutate(jday = lubridate::yday(mdy(date)),
-         jtime = as.POSIXct(start_time, format = "%I:%M"))
+         jtime = as.POSIXct(jtime, format = "%I:%M"))
 #remove the date from time of day column (since it automatically puts today's date in)
 #covdf$time_of_day <- format(covdf$time_of_day, "%I:%M")
 
 #time of day -> min from earliest survey time
 #what's the earliest start time?
-unique(sort(covdf$jtime))
+min(covdf$jtime) #in mountain time
 #5:35 is the earliest start time, so we will create a time of day column that has minutes from 5 am
 
 covdf$jtime <- lubridate::minute(covdf$jtime) + 60*lubridate::hour(covdf$jtime) - 300
+
+#check for NAs
+sum(is.na(covdf$jtime)) #0
+sum(is.na(surveydf$start_time)) #0
+sum(is.na(covdf$start_time)) #0
 
 #####observer pairs########################33
 #Observer pairs will be a random intercept in our final model to account for differences in detection between pairs

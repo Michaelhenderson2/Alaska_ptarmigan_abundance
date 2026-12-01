@@ -194,7 +194,7 @@ summary( umf )
 
 #### Scale covs ######
 #generic function to standardise covariates (for 2 sd, see Gelman):
-standardise <- function( xmat, stdevs = 1, marg = c( 1, 2, 3 ) ) { 
+standardise <- function( xmat, stdevs = 2, marg = c( 1, 2, 3 ) ) { 
   mean.xmat = mean( as.vector( xmat ), na.rm = TRUE )
   sd.xmat = sd( as.vector( xmat ), na.rm = TRUE ) 
   std.xmat = apply( xmat, marg, function( x ){
@@ -205,9 +205,9 @@ standardise <- function( xmat, stdevs = 1, marg = c( 1, 2, 3 ) ) {
 #now scale ecological predictors:
 #sc <- apply( siteCovs(umf), MARGIN = 2, FUN = scale )
 sctime <- standardise( as.matrix(siteCovs(umf)[,"jtime"]), 
-                       stdevs = 1, marg = 2 )
+                       stdevs = 2, marg = 2 )
 scday <- standardise( as.matrix(siteCovs(umf)[,"jday"]), 
-                      stdevs = 1, marg = 2 )
+                      stdevs = 2, marg = 2 )
 # We replace the predictors in our unmarked dataframe with the scaled values:
 siteCovs( umf )[,c("jtime","jday") ] <- cbind(sctime, scday)
 
@@ -377,9 +377,9 @@ umfr <- unmarkedFrameDS(y = as.matrix(rr),
 #now scale ecological predictors:
 #sc <- apply( siteCovs(umf), MARGIN = 2, FUN = scale )
 rsctime <- standardise( as.matrix(siteCovs(umfr)[,"jtime"]), 
-                       stdevs = 1, marg = 2 )
+                       stdevs = 2, marg = 2 )
 rscday <- standardise( as.matrix(siteCovs(umfr)[,"jday"]), 
-                      stdevs = 1, marg = 2 )
+                      stdevs = 2, marg = 2 )
 # We replace the predictors in our unmarked dataframe with the scaled values:
 siteCovs( umfr )[,c("jtime","jday") ] <- cbind(rsctime, rscday)
 
@@ -447,13 +447,14 @@ confint( fm.rha, type = "det" )
 (gof.whn <- parboot(fm.whn, fitstats2, nsim = 100)) #failed all tests
 (gof.wha <- parboot(fm.wha, fitstats2, nsim = 100)) #will take like 11 hours
 (gof.rhn <- parboot(fm.rhn, fitstats2, nsim = 100)) #failed all tests
-(gof.rha <- parboot(fm.rha, fitstats2, nsim = 100)) #took over an hour and gave warning: model fitting.failed in 5 sims. Passed almost all tests and is not overdispersed.
+(gof.rha <- parboot(fm.rha, fitstats2, nsim = 100)) #took over an hour and gave warning: model fitting.failed in 6 sims. Passed almost all tests and is not overdispersed.
 
 #chat of chi squared based on royle and kery. ratio of observed and mean expected value of chi2
-(c.hat <- gof.whn@t0[2] / mean(gof.whn@t.star[,2])) #255.6841, super overdispersed
+(c.hat <- gof.whn@t0[2] / mean(gof.whn@t.star[,2])) #245.1873, lack of fit
 (c.hat <- gof.wha@t0[2] / mean(gof.wha@t.star[,2]))
-(c.hat <- gof.rhn@t0[2] / mean(gof.rhn@t.star[,2])) #1.444632 
-(c.hat <- gof.rha@t0[2] / mean(gof.rha@t.star[,2])) #1.210343 
+(c.hat <- gof.rhn@t0[2] / mean(gof.rhn@t.star[,2])) #1.413946 
+(c.hat <- gof.rha@t0[2] / mean(gof.rha@t.star[,2])) #1.19326
+#c-hat indicates even the models that fit are overdispersed
 
 
 #### Plotting ####
@@ -463,7 +464,7 @@ yearabun <- data.frame( year = factor( yrrange ), levels = yrrange )
 yearabun
 
 #Now predict partial relationship between year and abundance
-pred.yearabun <- predict( fm.rhn, type = "state", newdata = yearabun, 
+pred.yearabun <- predict( fm.whn, type = "state", newdata = yearabun, 
                           appendData = TRUE ) #just going to manually change out the model here.
 #view
 pred.yearabun
@@ -477,7 +478,7 @@ plot.yearabun <- pred.yearabun %>%
   #remove legend
   theme( legend.position = "none" ) +
   # add labels
-  labs( x = "Year", y = "Predicted Abundance", title = "Male ROPT Half Normal" ) +
+  labs( x = "Year", y = "Predicted Abundance", title = "Male WIPT Half Normal" ) +
   #add mean abundance for each year
   geom_point( size = 4 ) +
   # add confidence intervals

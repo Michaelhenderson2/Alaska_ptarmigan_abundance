@@ -11,6 +11,7 @@ library( unmarked ) #runs N-mixture models
 
 #####Load Rdata if needed############
 load ("PtarmAnalysis.RData")
+#RUN EVERYTHING AGAIN
 
 #### Load or Create Data -----------------------------------------
 # set path to where you can access your data #
