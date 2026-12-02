@@ -447,11 +447,12 @@ confint( fm.rha, type = "det" )
 (gof.whn <- parboot(fm.whn, fitstats2, nsim = 100)) #failed all tests
 (gof.wha <- parboot(fm.wha, fitstats2, nsim = 100)) #will take like 11 hours
 (gof.rhn <- parboot(fm.rhn, fitstats2, nsim = 100)) #failed all tests
-(gof.rha <- parboot(fm.rha, fitstats2, nsim = 100)) #took over an hour and gave warning: model fitting.failed in 6 sims. Passed almost all tests and is not overdispersed.
+(gof.rha <- parboot(fm.rha, fitstats2, nsim = 100)) #took over an hour and gave warning: model fitting.failed in 6 sims. Passed almost all tests
 
 #chat of chi squared based on royle and kery. ratio of observed and mean expected value of chi2
 (c.hat <- gof.whn@t0[2] / mean(gof.whn@t.star[,2])) #245.1873, lack of fit
 (c.hat <- gof.wha@t0[2] / mean(gof.wha@t.star[,2]))
+#run save code right after hitting run on this gof
 (c.hat <- gof.rhn@t0[2] / mean(gof.rhn@t.star[,2])) #1.413946 
 (c.hat <- gof.rha@t0[2] / mean(gof.rha@t.star[,2])) #1.19326
 #c-hat indicates even the models that fit are overdispersed
@@ -487,45 +488,127 @@ plot.yearabun <- pred.yearabun %>%
 #view
 plot.yearabun
 
-## Plot significant det covariates (jtime for just wipt):
-n <- 100 #100 evenly spaced values
-# we use the observed values unscaled to define our range and create 100 values:
-timeday <- seq( min( trunccov[,"jtime"]),max( trunccov[,"jtime"]),
-                  length.out = n )
-dayyear <- seq( min( trunccov[,"jday"]),max( trunccov[,"jday"]),
-                length.out = n )
+#model
+M <- fm.wha #remember to change out the title of the plot when changing models
 
-#standardize/scale them
-timeday.std <- standardise( as.matrix(timeday), stdevs = 1, marg = 2 )
-dayyear.std <- standardise( as.matrix(dayyear), stdevs = 1, marg = 2 )
-#combine standardized predictor into a new dataframe to predict partial relationship
-# We replace value of other predictor with its mean
-colData <- data.frame( Min_Past_5am = timeday.std, day_of_year = 0 )
+#time of day:
+n <- 100
+#get min and max for each fixed coeff
+trunccov %>% select( jtime, jday ) %>% 
+  summarise_all(list(min, max))
+#min jtime: 35. max = 402. min jday = 121, max = 157
+#intercept
+int <- rep(1,100)
+#use min max to define your bounds:
+timeday <- round(seq( 35, 402, length.out = n ),0)
+#scale
+timeday.std <- standardise( as.matrix(timeday), marg = 2 )
+#extract relevant fixed coefficient for detection submodel results
+fixeddet <- coef(M, type = "det")
+fixeddet <- fixeddet[1:2] #intercept and jtime coeff
+#estimate predicted detection
+preddet <- plogis( fixeddet %*% t( cbind( int, timeday.std ) ) ) #matrix multiply across matrixes
+#calculate mean detection
+mdet <- apply( preddet, MARGIN = 2, FUN = mean )
+#calculate 95% Credible intervals 
+CIdet <- apply( preddet, MARGIN = 2, FUN = quantile, 
+                probs = c(0.025, 0.975) )
 
-#predict partial relationship 
-pred.col.jtime <- predict( fm.whn, type = "det", newdata = colData, 
-                          appendData = TRUE ) #gives me an error here (invalid type(list) for variable 'jtime') and I can't figure it out
+#create dataframe combining all predicted values for plotting
+detdf <- data.frame( mdet, t(CIdet),
+                     timeday.std, timeday )
 #view
-head( pred.col.jtime); dim( pred.col.jtime )
+head( detdf); dim( detdf)
+#rename predicted detection columns
+colnames(detdf )[1:3] <- c(  "Mean", "lowCI", "highCI" )
 
-# create plots for ecological submodels
-#Starting with sagebrush and colonization:
-# select the predicted values we want to plot and combine with unscaled predictor
-jtimep <- cbind( pred.col.jtime[,c("Predicted", "lower", "upper") ], Min_Past_5am ) %>%
-  # define x and y values
-  ggplot(., aes( x = Min_Past_5am, y = Predicted ) ) + 
-  #choose preset look
-  theme_bw( base_size = 15 ) +
-  # add labels
-  labs( x = "Minutes Past 5 AM", y = "Detection" ) +
-  # add band of confidence intervals
-  geom_smooth( aes(ymin = lower, ymax = upper ), 
-               stat = "identity",
-               size = 1.5, alpha = 0.5, color = "grey" ) +
-  # add mean line on top
-  geom_line( size = 2 ) 
-#view
-jtimep
+#plot marginalised effects 
+ggplot( detdf, aes( x = timeday, y = Mean) ) +
+  theme_classic( base_size = 17) +
+  ylab( "Probability of detection" ) +
+  xlab( "Time (mins pass 5:00am)" ) +
+  labs(title = "Male WIPT Hazard") +
+  geom_line( size = 1.5) +
+  ylim(0,1) +
+  geom_ribbon( alpha = 0.3, aes( ymin = lowCI, ymax = highCI ) )
+
+## Detection Curves
+# Half Normal #
+# Extract the estimated detection parameter (sigma) from the model.
+# The model estimates sigma on the log scale, so exp() converts
+# it back to its original scale.
+sigma <- exp(coef(fm.rhn, type = "det")[1])
+
+# Create a sequence of distances at which to calculate
+# detection probability.
+# Starts at zero (directly on the transect) and extends
+# to the maximum distance used in the survey.
+# 100 points gives a smooth-looking curve.
+dist <- seq(0, max(umf@dist.breaks), length.out = 100)
+
+# Calculate detection probability at each distance.
+# gxhn() applies the half-normal detection function using
+# the estimated sigma parameter.
+# Detection probability should be highest at distance zero
+# and decline as distance increases.
+p.hn <- unmarked::gxhn(dist, sigma = sigma)
+
+# Plot the detection curve.
+plot(dist, p.hn,
+     # Draw a continuous line rather than individual points
+     type = "l",
+     # Set line thickness
+     lwd = 2,
+     # Set the y-axis limits from 0 to 1
+     ylim = c(0, 1),
+     # Label the x-axis
+     xlab = "Distance (m)",
+     # Label the y-axis
+     ylab = "Detection probability",
+     # Add a title
+     main = "Rock Ptarmigan Half-normal detection function")
+
+# Hazard #
+# Extract the estimated detection coefficients.
+# These are estimated on the log scale.
+b <- coef(fm.rha, type = "det")
+
+# Extract the shape parameter.
+# The first coefficient is the intercept.
+# exp() converts the log-scale estimate back to
+# the original parameter scale.
+shape <- exp(b[1])
+
+# Extract the estimated scale parameter.
+# This is also converted from the log scale.
+scale <- exp(coef(fm.rha, type = "scale")[1])
+
+# Create a sequence of distances at which to calculate
+# detection probability.
+# Starts at zero (directly on the transect) and extends
+# to the maximum distance used in the survey.
+# 100 points gives a smooth-looking curve.
+distr <- seq(0, max(umfr@dist.breaks), length.out = 100)
+
+# Calculate detection probability at each distance.
+# gxhaz() applies the hazard-rate detection function
+# using the estimated shape and scale parameters.
+p.ha <- unmarked::gxhaz(distr, shape = shape, scale = scale)
+
+# Plot the detection curve.
+plot(dist, p.ha,
+     # Draw a continuous line
+     type = "l",
+     # Set line thickness
+     lwd = 2,
+     # Set y-axis limits from 0 to 1
+     ylim = c(0, 1),
+     # Label the x-axis
+     xlab = "Distance (m)",
+     # Label the y-axis
+     ylab = "Detection probability",
+     # Add a title
+     main = "Rock Ptarmigan hazard-rate detection function")
 
 ##########    save relevant data and workspaces     ###########
 
