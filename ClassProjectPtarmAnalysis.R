@@ -445,14 +445,13 @@ confint( fm.rha, type = "det" )
 #   return(out)
 # We are looking for: p > 0.05
 (gof.whn <- parboot(fm.whn, fitstats2, nsim = 100)) #failed all tests
-(gof.wha <- parboot(fm.wha, fitstats2, nsim = 100)) #will take like 11 hours
+(gof.wha <- parboot(fm.wha, fitstats2, nsim = 100)) #failed all tests
 (gof.rhn <- parboot(fm.rhn, fitstats2, nsim = 100)) #failed all tests
 (gof.rha <- parboot(fm.rha, fitstats2, nsim = 100)) #took over an hour and gave warning: model fitting.failed in 6 sims. Passed almost all tests
 
 #chat of chi squared based on royle and kery. ratio of observed and mean expected value of chi2
 (c.hat <- gof.whn@t0[2] / mean(gof.whn@t.star[,2])) #245.1873, lack of fit
-(c.hat <- gof.wha@t0[2] / mean(gof.wha@t.star[,2]))
-#run save code right after hitting run on this gof
+(c.hat <- gof.wha@t0[2] / mean(gof.wha@t.star[,2])) #1.893
 (c.hat <- gof.rhn@t0[2] / mean(gof.rhn@t.star[,2])) #1.413946 
 (c.hat <- gof.rha@t0[2] / mean(gof.rha@t.star[,2])) #1.19326
 #c-hat indicates even the models that fit are overdispersed
